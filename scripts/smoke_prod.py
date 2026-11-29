@@ -16,7 +16,7 @@ import socket
 import ssl
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 import httpx
@@ -38,11 +38,12 @@ def check(name: str, ok: bool, detail: str = "") -> bool:
 
 def cert_expiry() -> str:
     ctx = ssl.create_default_context()
-    with socket.create_connection((HOST, 443), timeout=10) as sock:
-        with ctx.wrap_socket(sock, server_hostname=HOST) as tls:
-            cert = tls.getpeercert()
-    expires = datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
-    days = (expires - datetime.now(timezone.utc)).days
+    with socket.create_connection((HOST, 443), timeout=10) as sock, ctx.wrap_socket(
+        sock, server_hostname=HOST
+    ) as tls:
+        cert = tls.getpeercert()
+    expires = datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
+    days = (expires - datetime.now(UTC)).days
     return f"{expires:%Y-%m-%d}（剩 {days} 天）"
 
 
@@ -96,18 +97,18 @@ def main() -> int:
         if IS_TLS:  # 这两个头由 Nginx 加，本地裸跑 uvicorn 不会有
             check("nosniff", headers.get("x-content-type-options") == "nosniff")
             check("X-Frame-Options", "x-frame-options" in headers, headers.get("x-frame-options", ""))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         check("首页可达", False, str(exc))
 
     if IS_TLS:
         try:
             plain = httpx.get(f"http://{HOST}/api/v1/health", timeout=15, follow_redirects=False)
             check("80 → 301", plain.status_code in (301, 308), f"HTTP {plain.status_code}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             check("80 端口", False, str(exc))
         try:
             check("证书有效", True, cert_expiry())
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             check("证书有效", False, str(exc))
 
     health = client.get("/api/v1/health")
@@ -206,7 +207,7 @@ def main() -> int:
 
     # ---------- 7. 切回平台额度 ----------
     print("\n[7] 切回平台额度（model_profile_id=0，消耗 1 次）")
-    events3, elapsed3 = ask(client, auth, ds_id, "GMV 最高的 3 个品类是什么", profile_id=0)
+    events3, _elapsed3 = ask(client, auth, ds_id, "GMV 最高的 3 个品类是什么", profile_id=0)
     kinds3 = [e for e, _ in events3]
     done3 = next((d for e, d in events3 if e == "done"), {})
     check("平台额度仍可用", done3.get("ok") is True, str(kinds3)[:60])
