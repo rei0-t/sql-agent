@@ -204,10 +204,15 @@ if [[ $READY -ne 1 ]]; then
   exit 1
 fi
 
+# 判断 Nginx 到底有没有在 80 端口转发到应用。
+# 不能只看 $TARGET 是否非空：走到「保留 HTTPS 配置」分支时它是空的，但 Nginx 明明在工作。
 VIA_NGINX=0
-if [[ -n "$TARGET" ]] && curl -fsS --max-time 3 http://127.0.0.1/api/v1/health >/dev/null 2>&1; then
+if curl -fsS --max-time 3 http://127.0.0.1/api/v1/health >/dev/null 2>&1; then
   VIA_NGINX=1
 fi
+
+# 有证书就按 HTTPS 报地址，别让使用者以为还要开放 8080
+TLD_DOMAIN=$(ls /etc/letsencrypt/live 2>/dev/null | grep -v -E '^(README|\.)' | head -n1 || true)
 
 # ---------- 8. 汇总 ----------
 PUBLIC_IP=""
@@ -219,7 +224,10 @@ done
 
 ADMIN_PW_SHOW=$(grep '^SQLAGENT_ADMIN_PASSWORD=' .env.prod | cut -d= -f2)
 
-if [[ $VIA_NGINX -eq 1 ]]; then
+if [[ $VIA_NGINX -eq 1 && -n "$TLD_DOMAIN" ]]; then
+  URL="https://${TLD_DOMAIN}/"
+  NOTE="（HTTPS 由 Nginx 终止并反代到 8080）"
+elif [[ $VIA_NGINX -eq 1 ]]; then
   URL="http://${PUBLIC_IP}/"
   NOTE="（如果打不开，先去控制台把安全组 80 端口放开）"
 else
