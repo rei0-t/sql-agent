@@ -248,7 +248,12 @@ async function send(prefill?: string): Promise<void> {
   controller = new AbortController();
   try {
     await streamChat(
-      { datasource_id: Number(selectedDs.value), question },
+      {
+        datasource_id: Number(selectedDs.value),
+        question,
+        // 0 = 显式选择平台额度；不传会被后端当成「默认档」
+        model_profile_id: selectedModel.value ? Number(selectedModel.value) : 0,
+      },
       { onEvent: (event, data) => handle(turn, event, data) },
       controller.signal,
     );

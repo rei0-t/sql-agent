@@ -180,9 +180,17 @@ async def resolve_profile(
 ) -> ModelProfile | None:
     """取要用的那档模型。
 
-    ``profile_id=None`` 表示"默认档"（最早创建的那档）；
-    完全不选、也没有任何档位 → 用平台额度。
+    约定：
+    - ``None``（或请求里根本没这个字段）= **默认档**，即用户最早创建的那档；
+      没有任何档位时自然回退到平台额度
+    - ``0`` = **显式选择平台额度**（前端"切回试用"就发 0）
+    - 正整数 = 指定档位
+
+    为什么不用 null 表示平台：脚本调 ``/api/v1/query`` 时通常不传这个字段，
+    如果 null 就是平台，那用户配了自己的 Key 却永远用不上。
     """
+    if profile_id == 0:
+        return None
     if profile_id is None:
         return await session.scalar(
             select(ModelProfile)

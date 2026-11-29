@@ -37,22 +37,10 @@ async def profile_has_key(
     session: AsyncSession, workspace_id: int, profile_id: int | None = None
 ) -> bool:
     """选中的那档是否带自己的 Key（带了就是 BYOK，不计额度）。"""
+    if profile_id == 0:
+        return False  # 显式选了平台额度：花站点的钱，必须计数
     profile: ModelProfile | None = await resolve_profile(session, workspace_id, profile_id)
-    if profile_id is not None:
-        return bool(profile and profile.api_key_enc)
-    # 没指定档位：只有存在任何一档带 Key 的配置时才按 BYOK 处理
-    if profile is not None and profile.api_key_enc:
-        return True
-    return bool(
-        await session.scalar(
-            select(ModelProfile.id)
-            .where(
-                ModelProfile.workspace_id == workspace_id,
-                ModelProfile.api_key_enc.is_not(None),
-            )
-            .limit(1)
-        )
-    )
+    return bool(profile and profile.api_key_enc)
 
 
 async def remaining_for(

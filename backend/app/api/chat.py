@@ -26,10 +26,10 @@ from app.deps import (
     get_principal,
     get_session,
     model_for_request,
-    resolve_profile,
 )
 from app.engine.llm import ChatModel
 from app.engine.pipeline import Answer, answer_question
+from app.api.settings import default_profile
 from app.quota import consume, limit, profile_has_key, remaining_for
 from app.schemas import ChatConfigOut, ChatFeedbackIn, ChatRequest
 from app.store import owned_datasource, read_password, snapshot
@@ -54,8 +54,11 @@ async def chat_config(
 
     **不回传站点的 Base URL 与真实模型名**：试用用户只该看到"平台额度 · 还剩 N 次"。
     """
-    profile = await resolve_profile(session, principal.workspace_id)
-    byok = await profile_has_key(session, principal.workspace_id)
+    # 对话页默认预选用户的第一个档位（有的话），没选平台的用户直接就能用
+    profile = await default_profile(session, principal.workspace_id)
+    byok = await profile_has_key(
+        session, principal.workspace_id, profile.id if profile else None
+    )
     remaining_questions = await remaining_for(session, principal, byok=byok)
     using_platform = profile is None
     label = "平台额度（试用）" if using_platform else (profile.label or "我的模型")

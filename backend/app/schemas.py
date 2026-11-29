@@ -158,7 +158,7 @@ class SchemaOut(BaseModel):
 class ChatRequest(BaseModel):
     datasource_id: int
     question: str = Field(min_length=1, max_length=2000)
-    # 用哪一档模型；空 = 用平台额度（试用）
+    # 用哪一档模型：省略 = 默认档，0 = 平台额度，正整数 = 指定档位
     model_profile_id: int | None = None
 
 

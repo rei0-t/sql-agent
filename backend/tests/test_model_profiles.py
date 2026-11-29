@@ -130,3 +130,36 @@ def test_rejects_private_endpoint(client: TestClient, admin_headers: dict[str, s
         },
     )
     assert response.status_code == 400
+
+def test_platform_sentinel_zero(
+    client: TestClient, admin_headers: dict[str, str], monkeypatch
+) -> None:
+    """model_profile_id=0 必须明确回到平台额度（前端"切回试用"走这条）。
+
+    历史 bug：null 和「没指定」是同一个值，导致用户切回平台额度时后端仍用自有档位。
+    """
+    created = _create(client, admin_headers, label="自建档")
+
+    # 不传 = 默认档（用户自己的），额度不受限
+    config_default = client.get("/api/v1/chat/config", headers=admin_headers).json()
+    assert config_default["using_platform"] is False
+    assert config_default["model_profile_id"] == created["id"]
+
+    # 传 0 = 平台额度：这一段由 quota.profile_has_key 判定，这里直接验语义
+    from app.quota import profile_has_key
+
+    import asyncio
+
+    async def _probe() -> tuple[bool, bool]:
+        from app.db import SessionLocal
+        from app.deps import Principal
+
+        async with SessionLocal() as session:
+            principal = Principal(workspace_id=1, actor_id=None, actor_name="t", via="session")
+            byok_default = await profile_has_key(session, principal.workspace_id)
+            byok_platform = await profile_has_key(session, principal.workspace_id, 0)
+            return byok_default, byok_platform
+
+    byok_default, byok_platform = asyncio.run(_probe())
+    assert byok_default is True, "不指定档位时应走用户的默认档（BYOK）"
+    assert byok_platform is False, "传 0 时必须回到平台额度"

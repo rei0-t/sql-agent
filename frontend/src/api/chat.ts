@@ -42,7 +42,12 @@ function parseBlock(block: string): { event: string; data: string } {
 
 /** POST + 手写 SSE 解析：EventSource 不支持 POST，也不能自定义请求头。 */
 export async function streamChat(
-  payload: { datasource_id: number; question: string },
+  payload: {
+    datasource_id: number;
+    question: string;
+    /** 0 = 平台额度；省略 = 用户的默认档 */
+    model_profile_id?: number;
+  },
   handlers: ChatEventHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
