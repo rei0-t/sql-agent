@@ -138,10 +138,8 @@ def main() -> int:
     check("额度 5/5", cfg_body.get("remaining_questions") == 5 and cfg_body.get("quota_total") == 5,
           f"{cfg_body.get('remaining_questions')}/{cfg_body.get('quota_total')}")
 
-    llm = client.get("/api/v1/settings/llm", headers=auth)
-    llm_body = llm.json() if llm.status_code == 200 else {}
-    check("settings/llm 不泄露 base_url", llm_body.get("base_url") == "", repr(llm_body.get("base_url")))
-    check("settings/llm 不泄露模型名", llm_body.get("model") == "", repr(llm_body.get("model")))
+    legacy = client.get("/api/v1/settings/llm", headers=auth)
+    check("旧接口已下线", legacy.status_code == 404, f"HTTP {legacy.status_code}")
 
     models = client.get("/api/v1/settings/models", headers=auth)
     mb = models.json() if models.status_code == 200 else {}
