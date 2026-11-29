@@ -406,6 +406,25 @@ frontend/         Vue 3 + TS + Vite 控制台
 deploy/           Dockerfile 与 compose
 ```
 
+## 数据模型
+
+六张表：`workspaces`（租户与额度账本）、`users`、`datasources`、`model_profiles`（BYOK 多档）、
+`audit_logs`（只追加）、`api_keys`（只存哈希）。
+
+![元数据库表结构](docs/images/er-diagram.png)
+
+几个刻意的取舍：
+
+| 取舍 | 原因 |
+|---|---|
+| 只读 / 可写凭证分两列 | `writable_password_enc` 为 NULL 即物理不可写，不靠 `allow_write` 开关 |
+| 额度存在 `workspaces.questions_used` | 持久账本，重启不还额度、可审计 |
+| 模型档位独立成表 | 要按 id 定位、要能单独删，JSON 列做不到 |
+| `audit_logs` / `api_keys` 不建外键 | 租户删除后，历史记录仍要可读，不能被级联删 |
+| API Key 只存 SHA-256 | 明文只在创建响应里出现一次 |
+
+图由 `scripts/draw_er.py` 生成（改表结构后重新跑一次即可）。
+
 ## 接口
 
 | 方法 | 路径 | 说明 |
