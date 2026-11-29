@@ -188,7 +188,7 @@ async function submit(): Promise<void> {
   <UiModal
     :open="open"
     title="新建数据源"
-    description="只读与可写凭证分开保存；没有可写凭证时，该数据源在系统内即为只读。"
+    description="只读凭证用来跑所有查询，请填只给 SELECT 权限的账号。当前版本只做只读查询，不会写入任何数据。"
     width="520px"
     @close="emit('close')"
   >
@@ -311,6 +311,11 @@ async function submit(): Promise<void> {
 
       <template v-if="needsWriteCredential">
         <p class="form-grid--full form-section">可写凭证</p>
+
+        <p class="form-grid--full inline-note inline-note--warn">
+          V1 只有只读查询，此凭证暂不生效，仅作为安全等级 L1+ 的登记项。
+          接入写操作后会真正启用；届时请单独建一个只给写权限的账号，不要复用只读账号。
+        </p>
 
         <UiField label="可写账号" required :error="errors.writable">
           <UiInput v-model="form.writable_username" mono placeholder="writer" />

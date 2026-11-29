@@ -299,6 +299,14 @@ textarea {
   color: var(--ink-3);
 }
 
+/* 说明"这个功能还没生效"的提示，用在占位字段旁边 */
+.inline-note--warn {
+  padding: 8px 11px;
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
