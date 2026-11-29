@@ -14,10 +14,12 @@ import json
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.common import ensure_model_ready
+from app.api.settings import default_profile
 from app.audit import Auditor
 from app.config import settings
 from app.deps import (
@@ -25,11 +27,9 @@ from app.deps import (
     get_auditor,
     get_principal,
     get_session,
-    model_for_request,
 )
 from app.engine.llm import ChatModel
 from app.engine.pipeline import Answer, answer_question
-from app.api.settings import default_profile
 from app.quota import consume, limit, profile_has_key, remaining_for
 from app.schemas import ChatConfigOut, ChatFeedbackIn, ChatRequest
 from app.store import owned_datasource, read_password, snapshot
@@ -92,19 +92,11 @@ async def chat_stream(
     auditor: Auditor = Depends(get_auditor),
 ) -> StreamingResponse:
     stored = await owned_datasource(session, principal.workspace_id, body.datasource_id)
-    model: ChatModel = await model_for_request(
-        request, session, principal.workspace_id, body.model_profile_id
+    model: ChatModel = await ensure_model_ready(
+        request, session, principal, body.model_profile_id
     )
     password = read_password(stored)
     ds = snapshot(stored)
-
-    # 站点没配 Key 属于配置故障，不是用户的问题：在扣额度**之前**就拒绝，
-    # 否则用户白丢一次机会，还会以为是自己用错了。
-    if not getattr(model, "configured", True):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "站点还没有配置模型密钥，请联系管理员（或在「设置」里填自己的 Key）",
-        )
 
     # 额度：用公共 Key 对外开放时，这层是唯一防刷的手段
     try:

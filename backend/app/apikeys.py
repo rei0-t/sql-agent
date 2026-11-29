@@ -24,7 +24,3 @@ def hash_api_key(plaintext: str) -> str:
 
 def looks_like_api_key(token: str) -> bool:
     return token.startswith(KEY_PREFIX)
-
-
-def mask_api_key(prefix: str) -> str:
-    return f"{prefix}…" if prefix else "—"

@@ -133,13 +133,3 @@ async def run_select(
         raise _classify(exc) from exc
     finally:
         await engine.dispose()
-
-
-async def count_rows(ds: Datasource, password: str, sql: str, *, timeout: int = 10) -> int | None:
-    """给变更通道预留：拿 COUNT(*) 估影响面（P2 使用）。"""
-    wrapped = f"SELECT COUNT(*) FROM ({sql}) AS _c"
-    result = await run_select(ds, password, wrapped, max_rows=1, timeout=timeout)
-    if result.rows and result.rows[0]:
-        value = result.rows[0][0]
-        return int(value) if isinstance(value, (int, float)) else None
-    return None

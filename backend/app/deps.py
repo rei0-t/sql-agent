@@ -223,21 +223,6 @@ async def build_model(
     return get_default_model()
 
 
-async def get_model(
-    request: Request,
-    user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
-) -> ChatModel:
-    """取模型客户端。
-
-    测试里把 `app.state.llm` 换成 FakeModel 即可，不需要打补丁或 monkeypatch。
-    """
-    override = getattr(request.app.state, "llm", None)
-    if override is not None:
-        return override
-    return await build_model(session, user.workspace_id)
-
-
 async def get_model_for_principal(
     request: Request,
     principal: Principal = Depends(get_principal),

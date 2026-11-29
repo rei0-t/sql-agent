@@ -5,8 +5,8 @@
 1. **平台额度是一档，但它不暴露端点**。试用用户看得到"平台额度（试用）· 还剩 N 次"，
    看不到站点用的 Base URL 与模型名 —— 那是站长的配置，不是他的。
 2. **Key 只进不出**。落库存密文，接口只回显 ``sk-ab…wxyz`` 形式的掩码。
-3. **旧接口不废掉**。``/settings/llm`` 仍然可用，它读写"默认档"，
-   老客户端与脚本不受影响。
+3. **没有第二套入口**。旧的 ``/settings/llm``（单档）已随 0005 迁移删除，
+   读写配置只有 ``/settings/models`` 这一组接口。
 """
 
 from __future__ import annotations
@@ -19,14 +19,10 @@ from app.audit import Auditor
 from app.config import settings
 from app.deps import Principal, get_auditor, get_principal, get_session
 from app.engine.llm import probe_endpoint
-from app.models import ModelProfile
+from app.models import ModelProfile, Workspace
 from app.netguard import UnsafeUrlError, check_base_url
-from app.models import Workspace
 from app.quota import limit, remaining
 from app.schemas import (
-    LlmSettingIn,
-    LlmSettingOut,
-    LlmTestIn,
     LlmTestOut,
     ModelProfileIn,
     ModelProfileListOut,
@@ -191,104 +187,3 @@ async def test_model(
     )
 
 
-# ---------------- 旧接口：读写「默认档」 ----------------
-
-
-@router.get("/llm", response_model=LlmSettingOut)
-async def get_llm_setting(
-    principal: Principal = Depends(get_principal),
-    session: AsyncSession = Depends(get_session),
-) -> LlmSettingOut:
-    """兼容接口。没有自己的配置时**不回传**站点的端点与模型名。"""
-    row = await default_profile(session, principal.workspace_id)
-    if row is not None:
-        # 有自己的一档：回显**他自己填的**值；没填 Key 时状态按环境变量算
-        masked = _mask(get_secret_box().decrypt(row.api_key_enc)) if row.api_key_enc else None
-        env_ok = bool(settings.llm_api_key)
-        return LlmSettingOut(
-            base_url=row.base_url,
-            model=row.model,
-            api_key_masked=masked,
-            configured=bool(row.api_key_enc) or env_ok,
-            source="workspace" if row.api_key_enc else ("env" if env_ok else "none"),
-            env_model=settings.llm_model if principal.is_admin else "",
-            updated_at=row.created_at,
-        )
-
-    env_ok = bool(settings.llm_api_key)
-    return LlmSettingOut(
-        base_url="",  # 站点的端点不外泄
-        model="",
-        api_key_masked=None,
-        configured=env_ok,
-        source="env" if env_ok else "none",
-        env_model=settings.llm_model if principal.is_admin else "",
-        updated_at=None,
-    )
-
-
-@router.put("/llm", response_model=LlmSettingOut)
-async def save_llm_setting(
-    body: LlmSettingIn,
-    principal: Principal = Depends(get_principal),
-    auditor: Auditor = Depends(get_auditor),
-    session: AsyncSession = Depends(get_session),
-) -> LlmSettingOut:
-    row = await default_profile(session, principal.workspace_id)
-    if row is None:
-        row = ModelProfile(workspace_id=principal.workspace_id, label="默认模型")
-        session.add(row)
-
-    if body.base_url.strip():
-        row.base_url = _safe_base_url(body.base_url)
-    if body.model.strip():
-        row.model = body.model.strip()
-    if body.api_key is not None:
-        key = body.api_key.strip()
-        row.api_key_enc = get_secret_box().encrypt(key) if key else None
-
-    await session.commit()
-    await session.refresh(row)
-
-    await auditor.log(
-        "settings.llm",
-        target_type="workspace",
-        target_id=principal.workspace_id,
-        detail={"model": row.model, "key_changed": body.api_key is not None},
-    )
-    return await get_llm_setting(principal=principal, session=session)
-
-
-@router.post("/llm/test", response_model=LlmTestOut)
-async def test_llm_setting(
-    body: LlmTestIn,
-    principal: Principal = Depends(get_principal),
-    auditor: Auditor = Depends(get_auditor),
-    session: AsyncSession = Depends(get_session),
-) -> LlmTestOut:
-    row = await default_profile(session, principal.workspace_id)
-
-    base_url = _safe_base_url(
-        body.base_url or (row.base_url if row else "") or settings.llm_base_url
-    )
-    model = body.model or (row.model if row else "") or settings.llm_model
-
-    if body.api_key is not None:
-        api_key = body.api_key
-    elif row is not None and row.api_key_enc:
-        api_key = get_secret_box().decrypt(row.api_key_enc)
-    else:
-        api_key = settings.llm_api_key
-
-    result = await probe_endpoint(base_url=base_url, api_key=api_key, model=model)
-    await auditor.log(
-        "settings.llm_test",
-        result="ok" if result.ok else "error",
-        detail={"model": model, "message": result.message[:200]},
-    )
-    return LlmTestOut(
-        ok=result.ok,
-        message=result.message,
-        latency_ms=result.latency_ms,
-        model=result.model or model,
-    )

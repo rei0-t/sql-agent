@@ -41,10 +41,10 @@ def test_register_creates_own_workspace(client: TestClient) -> None:
     assert datasources.status_code == 200
     assert datasources.json() == []
 
-    # 新用户的模型配置也独立：未配置
-    setting = client.get("/api/v1/settings/llm", headers=headers)
-    assert setting.status_code == 200
-    assert setting.json()["source"] in ("env", "none")
+    # 新用户的模型配置也独立：一档都没有，只看到平台额度
+    models = client.get("/api/v1/settings/models", headers=headers)
+    assert models.status_code == 200
+    assert models.json()["items"] == []
 
 
 def test_two_users_do_not_share_datasources(

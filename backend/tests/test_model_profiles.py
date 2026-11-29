@@ -74,12 +74,19 @@ def test_trial_user_cannot_see_site_config(
     assert login.status_code == 200
     headers = {"Authorization": f"Bearer {client.cookies.get('sa_session')}"}
 
-    me = client.get("/api/v1/settings/llm", headers=headers)
-    assert me.status_code == 200
-    body = me.json()
-    assert body["base_url"] == ""
-    assert body["model"] == ""
+    # 档位列表里只有平台额度，且平台档不带端点字段
+    listing = client.get("/api/v1/settings/models", headers=headers)
+    assert listing.status_code == 200
+    body = listing.json()
+    assert body["items"] == []
+    assert "base_url" not in body["platform"] and "model" not in body["platform"]
     assert settings.llm_base_url not in str(body)
+
+    # 对话页配置也不回传真实模型名
+    cfg = client.get("/api/v1/chat/config", headers=headers)
+    assert cfg.status_code == 200
+    assert cfg.json()["model"] == ""
+    assert settings.llm_model not in str(cfg.json().get("model_label", ""))
 
 
 def test_chat_config_labels_platform(
@@ -146,9 +153,9 @@ def test_platform_sentinel_zero(
     assert config_default["model_profile_id"] == created["id"]
 
     # 传 0 = 平台额度：这一段由 quota.profile_has_key 判定，这里直接验语义
-    from app.quota import profile_has_key
-
     import asyncio
+
+    from app.quota import profile_has_key
 
     async def _probe() -> tuple[bool, bool]:
         from app.db import SessionLocal

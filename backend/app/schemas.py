@@ -190,29 +190,6 @@ class ChatFeedbackIn(BaseModel):
 # ---------------- 模型设置（BYOK）----------------
 
 
-class LlmSettingIn(BaseModel):
-    base_url: str = Field(default="", max_length=255)
-    model: str = Field(default="", max_length=128)
-    # 不传 = 保持原值；传空串 = 清除
-    api_key: str | None = Field(default=None, max_length=255)
-
-
-class LlmSettingOut(BaseModel):
-    base_url: str
-    model: str
-    api_key_masked: str | None
-    configured: bool
-    source: Literal["workspace", "env", "none"]
-    env_model: str
-    updated_at: datetime | None = None
-
-
-class LlmTestIn(BaseModel):
-    base_url: str | None = None
-    model: str | None = None
-    api_key: str | None = None
-
-
 class LlmTestOut(BaseModel):
     ok: bool
     message: str

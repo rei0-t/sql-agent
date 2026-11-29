@@ -1,15 +1,5 @@
 import client from './client';
 
-export interface LlmSetting {
-  base_url: string;
-  model: string;
-  api_key_masked: string | null;
-  configured: boolean;
-  source: 'workspace' | 'env' | 'none';
-  env_model: string;
-  updated_at: string | null;
-}
-
 export interface LlmTestResult {
   ok: boolean;
   message: string;
@@ -29,31 +19,6 @@ export interface ApiKeyItem {
 export interface ApiKeyCreated {
   key: string;
   item: ApiKeyItem;
-}
-
-export async function fetchLlmSetting(): Promise<LlmSetting> {
-  const { data } = await client.get<LlmSetting>('/settings/llm');
-  return data;
-}
-
-export async function saveLlmSetting(payload: {
-  base_url: string;
-  model: string;
-  api_key?: string;
-}): Promise<LlmSetting> {
-  const { data } = await client.put<LlmSetting>('/settings/llm', payload);
-  return data;
-}
-
-export async function testLlmSetting(payload: {
-  base_url?: string;
-  model?: string;
-  api_key?: string;
-}): Promise<LlmTestResult> {
-  const { data } = await client.post<LlmTestResult>('/settings/llm/test', payload, {
-    timeout: 30_000,
-  });
-  return data;
 }
 
 export async function listApiKeys(): Promise<ApiKeyItem[]> {

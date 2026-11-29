@@ -14,10 +14,11 @@ from app.netguard import UnsafeUrlError, check_base_url
 
 
 def _put(client: TestClient, headers: dict[str, str], url: str):
-    return client.put(
-        "/api/v1/settings/llm",
+    """新增一档模型配置 —— SSRF 校验现在收敛在 /settings/models 这一个入口。"""
+    return client.post(
+        "/api/v1/settings/models",
         headers=headers,
-        json={"base_url": url, "model": "qwen-plus", "api_key": ""},
+        json={"label": "ssrf-probe", "base_url": url, "model": "qwen-plus", "api_key": "sk-x"},
     )
 
 
@@ -57,7 +58,7 @@ def test_public_target_is_accepted(
     client: TestClient, admin_headers: dict[str, str]
 ) -> None:
     response = _put(client, admin_headers, "https://dashscope.aliyuncs.com/compatible-mode/v1/")
-    assert response.status_code == 200, response.text
+    assert response.status_code == 201, response.text
     assert response.json()["base_url"] == "https://dashscope.aliyuncs.com/compatible-mode/v1"
 
 
@@ -67,7 +68,7 @@ def test_private_allowed_when_flag_on(
     """本地跑 Ollama 的场景：显式打开开关就放行。"""
     monkeypatch.setattr(settings, "llm_allow_private_hosts", True)
     response = _put(client, admin_headers, "http://127.0.0.1:11434/v1")
-    assert response.status_code == 200, response.text
+    assert response.status_code == 201, response.text
 
 
 def test_check_base_url_unit() -> None:

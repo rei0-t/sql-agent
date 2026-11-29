@@ -424,8 +424,6 @@ deploy/           Dockerfile 与 compose
 | POST | `/api/v1/settings/models` | 新增一档模型配置（Base URL / 模型 / Key） |
 | DELETE | `/api/v1/settings/models/{id}` | 删除一档 |
 | POST | `/api/v1/settings/models/{id}/test` | 测试某档连通性 |
-| GET/PUT | `/api/v1/settings/llm` | 兼容旧客户端：读写「默认档」，Key 只回显末四位 |
-| POST | `/api/v1/settings/llm/test` | 测试模型连通性 |
 | GET/POST | `/api/v1/keys` | 开发者 API Key 列表 / 创建（明文只返回一次） |
 | DELETE | `/api/v1/keys/{id}` | 吊销 Key |
 | POST | `/api/v1/query` | **开发者查询**：Key 换 JSON（SQL + 结果 + 结论） |

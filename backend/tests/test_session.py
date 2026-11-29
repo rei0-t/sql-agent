@@ -64,29 +64,30 @@ def test_logout_requires_csrf(client: TestClient) -> None:
 def test_cookie_write_requires_csrf_header(client: TestClient) -> None:
     _login(client)
     # 有 cookie、没 CSRF 头 → 拒绝
-    denied = client.put(
-        "/api/v1/settings/llm", json={"base_url": "https://example.com/v1", "model": "m"}
+    denied = client.post(
+        "/api/v1/settings/models",
+        json={"label": "csrf", "base_url": "https://example.com/v1", "model": "m", "api_key": "sk-x"},
     )
     assert denied.status_code == 403
     assert "CSRF" in denied.json()["detail"]
 
-    ok = client.put(
-        "/api/v1/settings/llm",
-        json={"base_url": "https://example.com/v1", "model": "m"},
+    ok = client.post(
+        "/api/v1/settings/models",
+        json={"label": "csrf", "base_url": "https://example.com/v1", "model": "m", "api_key": "sk-x"},
         headers={"X-CSRF-Token": _csrf(client)},
     )
-    assert ok.status_code == 200
+    assert ok.status_code == 201
 
 
 def test_bearer_token_does_not_need_csrf(client: TestClient, admin_headers: dict[str, str]) -> None:
     """脚本/API Key 走 Authorization 头，不受 CSRF 约束。"""
     client.cookies.clear()
-    response = client.put(
-        "/api/v1/settings/llm",
+    response = client.post(
+        "/api/v1/settings/models",
         headers=admin_headers,
-        json={"base_url": "https://example.com/v1", "model": "m"},
+        json={"label": "bearer", "base_url": "https://example.com/v1", "model": "m", "api_key": "sk-x"},
     )
-    assert response.status_code == 200
+    assert response.status_code == 201
 
 
 # ---------------- 改密码 ----------------

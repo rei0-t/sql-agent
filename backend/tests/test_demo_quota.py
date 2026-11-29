@@ -167,16 +167,17 @@ def test_byok_is_not_limited(client: TestClient, monkeypatch, demo_on, fake_mode
     _, headers = _register(client)
     ds_id = client.get("/api/v1/datasources", headers=headers).json()[0]["id"]
 
-    saved = client.put(
-        "/api/v1/settings/llm",
+    saved = client.post(
+        "/api/v1/settings/models",
         headers=headers,
         json={
+            "label": "自己的 Key",
             "base_url": "https://api.deepseek.com/v1",
             "model": "deepseek-chat",
             "api_key": "sk-own-key",
         },
     )
-    assert saved.status_code == 200, saved.text
+    assert saved.status_code == 201, saved.text
 
     for index in range(3):
         assert _ask(client, headers, ds_id, f"q{index}").status_code == 200

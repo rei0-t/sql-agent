@@ -123,24 +123,6 @@ class AuditLog(Base):
     )
 
 
-class LlmSetting(Base):
-    """每个工作空间的模型配置（BYOK）。
-
-    key 用 SecretBox 加密落库，接口只回显掩码；为空时回退到环境变量。
-    """
-
-    __tablename__ = "llm_settings"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    workspace_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
-    base_url: Mapped[str] = mapped_column(String(255), default="")
-    model: Mapped[str] = mapped_column(String(128), default="")
-    api_key_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(
-        UTCDateTime(), default=utcnow, onupdate=utcnow
-    )
-
-
 class ModelProfile(Base):
     """用户自己的一档模型配置（BYOK 多档）。
 
