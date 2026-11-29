@@ -1,5 +1,14 @@
 * text=auto eol=lf
 
+# 明确写死：脚本被 CRLF 转换过就会在 Linux 上直接报 $'\r': command not found
+*.sh   text eol=lf
+*.py   text eol=lf
+*.ts   text eol=lf
+*.vue  text eol=lf
+*.css  text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+
 *.png binary
 *.jpg binary
 *.ico binary

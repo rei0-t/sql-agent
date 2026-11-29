@@ -188,3 +188,28 @@ sudo bash deploy/aliyun/restore-https.sh
 ```
 
 域名和证书路径它会从 `/etc/letsencrypt/live` 自动推断，不用手填。
+
+
+## 故障排查：`$'\r': command not found`
+
+跑 `install.sh` 时报这个，说明**工作区的换行被转成了 CRLF**（Linux 的 bash 读不了）。
+
+常见成因：这台机器上 git 开了 `core.autocrlf=true`（Windows 的习惯，Linux 上不该开）。
+
+修复：
+
+```bash
+cd /opt/sql-agent
+git config core.autocrlf false
+git config core.eol lf
+git checkout -- .          # 让工作区回到仓库里的 LF 版本
+grep -c $'\r' deploy/aliyun/install.sh   # 输出 0 或 "无匹配" 才算干净
+```
+
+然后重新执行 `sudo bash deploy/aliyun/install.sh`。
+
+临时止血（不改 git 配置，只对付这一次）：
+
+```bash
+sed -i 's/\r$//' deploy/aliyun/*.sh
+```
