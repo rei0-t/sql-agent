@@ -126,11 +126,11 @@ class AuditLog(Base):
 class ModelProfile(Base):
     """用户自己的一档模型配置（BYOK 多档）。
 
-    为什么单独建表而不是给 ``llm_settings`` 加列：一个工作空间可能既有
-    "本地 Ollama" 又有 "通义千问" 两套配置，需要在对话页当场切换。
-    key 同样用 SecretBox 加密，接口只回显掩码与末四位。
+    为什么单独建表而不是给工作空间加一列：一个人可能既有「本地 Ollama」
+    又有「通义千问」两套配置，需要在对话页当场切换，且要能单独删除某一档。
 
-    ``llm_settings`` 保留为「旧版单档配置」，迁移 0004 会把有 key 的行搬进本表。
+    key 用 SecretBox 加密落库，接口只回显掩码与末四位。
+    旧版的单档 ``llm_settings`` 表已由迁移 0005 删除，数据在 0004 搬进本表。
     """
 
     __tablename__ = "model_profiles"
